@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -128,10 +127,6 @@ func traceRequests(tracer trace.Tracer) gin.HandlerFunc {
 	propagator := propagation.TraceContext{}
 	return func(c *gin.Context) {
 		route := c.FullPath()
-		if !strings.HasPrefix(route, apiPrefix+"/") {
-			c.Next()
-			return
-		}
 
 		ctx := propagator.Extract(c.Request.Context(), propagation.HeaderCarrier(c.Request.Header))
 		ctx, span := tracer.Start(ctx, c.Request.Method+" "+route,

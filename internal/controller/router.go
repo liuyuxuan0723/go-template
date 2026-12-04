@@ -9,11 +9,6 @@ import (
 	_ "github.com/liuyuxuan0723/go-template/docs/api"
 )
 
-const (
-	apiPrefix = "/api/v1"
-	usersPath = "/users"
-)
-
 type Handler struct {
 	users  *User
 	tracer trace.Tracer
@@ -29,14 +24,18 @@ func NewInstrumentedHandler(users *User, tracer trace.Tracer) *Handler {
 
 func (h *Handler) Router() *gin.Engine {
 	router := gin.New()
-	if h.tracer != nil {
-		router.Use(traceRequests(h.tracer))
-	}
-	router.Use(logRequests, recoverRequests())
-	router.GET("/healthz", health)
-	router.GET("/swagger/*any", ginswagger.WrapHandler(swaggerfiles.Handler))
+	router.Use(logRequests)
+	recovery := recoverRequests()
+	router.GET("/healthz", recovery, health)
+	router.GET("/swagger/*any", recovery, ginswagger.WrapHandler(swaggerfiles.Handler))
 
-	users := router.Group(apiPrefix + usersPath)
+	api := router.Group("/api/v1")
+	if h.tracer != nil {
+		api.Use(traceRequests(h.tracer))
+	}
+	api.Use(recovery)
+
+	users := api.Group("/users")
 	users.POST("", h.users.Create)
 	users.GET("", h.users.Find)
 	users.GET("/:id", h.users.Get)

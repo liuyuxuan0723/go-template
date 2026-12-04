@@ -48,7 +48,7 @@ func (h *User) Create(c *gin.Context) {
 		return
 	}
 
-	c.Header("Location", fmt.Sprintf("%s%s/%d", apiPrefix, usersPath, record.ID))
+	c.Header("Location", fmt.Sprintf("%s/%d", c.FullPath(), record.ID))
 	success(c, http.StatusCreated, userResponse(record))
 }
 
