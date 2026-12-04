@@ -9,6 +9,7 @@ package app
 import (
 	"github.com/liuyuxuan0723/go-template/internal/config"
 	"github.com/liuyuxuan0723/go-template/internal/controller"
+	"github.com/liuyuxuan0723/go-template/internal/observability"
 	"github.com/liuyuxuan0723/go-template/internal/repo"
 	"github.com/liuyuxuan0723/go-template/internal/usecase/user"
 )
@@ -26,12 +27,20 @@ func InitializeServer(configPath string) (*Server, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	repoUser := repo.NewUser(db)
-	service := user.New(repoUser)
+	telemetry := settings.Telemetry
+	tracer, cleanup2, err := observability.NewTracer(telemetry)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	repoUser := repo.NewInstrumentedUser(db, tracer)
+	service := user.NewInstrumented(repoUser, tracer)
 	controllerUser := controller.NewUser(service)
-	handler := controller.NewHandler(controllerUser)
-	server := NewServer(http, handler)
+	handler := observability.NewPrometheus()
+	controllerHandler := controller.NewInstrumentedHandler(controllerUser, tracer, handler)
+	server := NewServer(http, controllerHandler)
 	return server, func() {
+		cleanup2()
 		cleanup()
 	}, nil
 }

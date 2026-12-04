@@ -15,4 +15,8 @@
 
 响应使用 `controller.Response[T]`。成功响应包含 `code` 和 `data`，错误响应包含 `code` 和 `message`。删除成功返回空响应体。非法输入返回 400，记录缺失返回 404，冲突返回 409。
 
+## 可观测性
+
+`metrics.go` 定义 User 的计数器和耗时直方图，并注册到 Prometheus 默认全局 registry。User Service 记录六个业务操作的调用次数和耗时。业务标签为操作名称和固定结果分类。HTTP 请求进入 User 服务和仓储时沿用同一个 trace，业务校验在进入仓储前返回，其耗时和结果仍计入 User 指标。Span 属性使用路由模板和结果分类。
+
 [Swagger 定义](../api/swagger.yaml)

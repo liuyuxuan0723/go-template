@@ -4,6 +4,6 @@ import "github.com/google/wire"
 
 var ProviderSet = wire.NewSet(
 	Open,
-	NewUser,
+	NewInstrumentedUser,
 	wire.Bind(new(UserInterface), new(*User)),
 )

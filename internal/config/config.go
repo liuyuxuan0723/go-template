@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"math"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -17,9 +19,10 @@ const (
 )
 
 type Settings struct {
-	HTTP     HTTP     `mapstructure:"http"`
-	Database Database `mapstructure:"database"`
-	Log      Log      `mapstructure:"log"`
+	HTTP      HTTP      `mapstructure:"http"`
+	Database  Database  `mapstructure:"database"`
+	Log       Log       `mapstructure:"log"`
+	Telemetry Telemetry `mapstructure:"telemetry"`
 }
 
 type HTTP struct {
@@ -38,6 +41,12 @@ type Database struct {
 
 type Log struct {
 	Level string `mapstructure:"level"`
+}
+
+type Telemetry struct {
+	ServiceName      string  `mapstructure:"service_name"`
+	TraceEndpoint    string  `mapstructure:"trace_endpoint"`
+	TraceSampleRatio float64 `mapstructure:"trace_sample_ratio"`
 }
 
 func Init(path string) (Settings, error) {
@@ -71,6 +80,10 @@ func Load(path string) (Settings, error) {
 	settings.SetDefault("database.dsn", "file:go-template.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)")
 
 	settings.SetDefault("log.level", "info")
+
+	settings.SetDefault("telemetry.service_name", "go-template")
+	settings.SetDefault("telemetry.trace_endpoint", "")
+	settings.SetDefault("telemetry.trace_sample_ratio", 1.0)
 
 	if err := settings.ReadInConfig(); err != nil {
 		return Settings{}, fmt.Errorf("read config %q: %w", path, err)
@@ -115,5 +128,21 @@ func (cfg Settings) validate() error {
 	if strings.TrimSpace(cfg.Database.DSN) == "" {
 		return fmt.Errorf("database.dsn is required")
 	}
+	if strings.TrimSpace(cfg.Telemetry.ServiceName) == "" {
+		return fmt.Errorf("telemetry.service_name is required")
+	}
+
+	ratio := cfg.Telemetry.TraceSampleRatio
+	if math.IsNaN(ratio) || ratio < 0 || ratio > 1 {
+		return fmt.Errorf("telemetry.trace_sample_ratio must be between 0 and 1")
+	}
+	if cfg.Telemetry.TraceEndpoint != "" {
+		endpoint, err := url.Parse(cfg.Telemetry.TraceEndpoint)
+		if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") ||
+			endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+			return fmt.Errorf("telemetry.trace_endpoint must be an HTTP or HTTPS URL without credentials, query, or fragment")
+		}
+	}
+
 	return nil
 }

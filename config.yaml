@@ -12,3 +12,8 @@ database:
 
 log:
   level: info
+
+telemetry:
+  service_name: go-template
+  trace_endpoint: ""
+  trace_sample_ratio: 1.0

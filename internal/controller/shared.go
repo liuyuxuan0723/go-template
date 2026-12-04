@@ -9,11 +9,16 @@ import (
 	"net/url"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 
 	apperrors "github.com/liuyuxuan0723/go-template/internal/errors"
 	"github.com/liuyuxuan0723/go-template/internal/repo"
@@ -119,6 +124,40 @@ func parseQuery(query url.Values, name string) (string, error) {
 	return query.Get(name), nil
 }
 
+func traceRequests(tracer trace.Tracer) gin.HandlerFunc {
+	propagator := propagation.TraceContext{}
+	return func(c *gin.Context) {
+		route := c.FullPath()
+		if !strings.HasPrefix(route, apiPrefix+"/") {
+			c.Next()
+			return
+		}
+
+		ctx := propagator.Extract(c.Request.Context(), propagation.HeaderCarrier(c.Request.Header))
+		ctx, span := tracer.Start(ctx, c.Request.Method+" "+route,
+			trace.WithSpanKind(trace.SpanKindServer),
+			trace.WithAttributes(
+				attribute.String("http.request.method", c.Request.Method),
+				attribute.String("http.route", route),
+			),
+		)
+		defer span.End()
+
+		c.Request = c.Request.WithContext(ctx)
+		if span.SpanContext().IsValid() {
+			c.Header("X-Trace-ID", span.SpanContext().TraceID().String())
+		}
+
+		c.Next()
+
+		status := c.Writer.Status()
+		span.SetAttributes(attribute.Int("http.response.status_code", status))
+		if status >= http.StatusInternalServerError {
+			span.SetStatus(codes.Error, http.StatusText(status))
+		}
+	}
+}
+
 func logRequests(c *gin.Context) {
 	started := time.Now()
 	c.Next()
@@ -131,15 +170,23 @@ func logRequests(c *gin.Context) {
 	if len(c.Errors) != 0 {
 		event.Err(c.Errors.Last().Err)
 	}
-	event.Msg("http request")
+	withTrace(c, event).Msg("http request")
 }
 
 func recoverRequests() gin.HandlerFunc {
 	return gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered any) {
-		log.Error().Interface("panic", recovered).Bytes("stack", debug.Stack()).Msg("http handler panic")
+		event := log.Error().Interface("panic", recovered).Bytes("stack", debug.Stack())
+		withTrace(c, event).Msg("http handler panic")
 		c.Abort()
 		failure(c, http.StatusInternalServerError, "internal_error", "internal server error")
 	})
+}
+
+func withTrace(c *gin.Context, event *zerolog.Event) *zerolog.Event {
+	if span := trace.SpanContextFromContext(c.Request.Context()); span.IsValid() {
+		event.Str("trace_id", span.TraceID().String()).Str("span_id", span.SpanID().String())
+	}
+	return event
 }
 
 func requestLogLevel(status int) zerolog.Level {

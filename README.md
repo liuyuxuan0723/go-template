@@ -24,6 +24,18 @@ curl -X POST http://localhost:8080/api/v1/users \
 curl 'http://localhost:8080/api/v1/users?status=active&page=1&page_size=20'
 ```
 
+## 指标与调用链
+
+服务通过 `GET /metrics` 提供 Prometheus 指标。User 操作计数为 `go_template_user_operations_total`，耗时直方图为 `go_template_user_operation_duration_seconds`，按操作和结果聚合。
+
+```sh
+curl http://localhost:8080/metrics
+
+GO_TEMPLATE_TELEMETRY_TRACE_ENDPOINT=http://127.0.0.1:4318/v1/traces make run
+```
+
+API 请求接受 W3C `traceparent`，并在响应和请求日志中提供同一个追踪 ID。配置 OTLP/HTTP 地址后，服务会导出 HTTP、User 用例和 User 仓储 span。用 `GO_TEMPLATE_TELEMETRY_TRACE_SAMPLE_RATIO` 设置新链路的采样比例，范围为 0 到 1，默认 1。用 `GO_TEMPLATE_TELEMETRY_SERVICE_NAME` 设置上报的服务名，默认 `go-template`。已有链路沿用父 span 的采样决定。
+
 ## 开发命令
 
 | 命令 | 用途 |

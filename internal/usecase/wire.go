@@ -6,4 +6,4 @@ import (
 	"github.com/liuyuxuan0723/go-template/internal/usecase/user"
 )
 
-var ProviderSet = wire.NewSet(user.New, wire.Bind(new(user.Interface), new(*user.Service)))
+var ProviderSet = wire.NewSet(user.NewInstrumented, wire.Bind(new(user.Interface), new(*user.Service)))

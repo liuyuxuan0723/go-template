@@ -7,6 +7,7 @@ import (
 
 	"github.com/liuyuxuan0723/go-template/internal/config"
 	"github.com/liuyuxuan0723/go-template/internal/controller"
+	"github.com/liuyuxuan0723/go-template/internal/observability"
 	"github.com/liuyuxuan0723/go-template/internal/repo"
 	"github.com/liuyuxuan0723/go-template/internal/usecase"
 )
@@ -14,13 +15,16 @@ import (
 func InitializeServer(configPath string) (*Server, func(), error) {
 	wire.Build(
 		config.Init,
-		wire.FieldsOf(new(config.Settings), "HTTP", "Database"),
+		wire.FieldsOf(new(config.Settings), "HTTP", "Database", "Telemetry"),
+
+		observability.NewTracer,
+		observability.NewPrometheus,
 
 		repo.ProviderSet,
 		usecase.ProviderSet,
 
 		controller.NewUser,
-		controller.NewHandler,
+		controller.NewInstrumentedHandler,
 
 		NewServer,
 	)
