@@ -1,8 +1,6 @@
 package controller
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 	swaggerfiles "github.com/swaggo/files"
 	ginswagger "github.com/swaggo/gin-swagger"
@@ -17,17 +15,16 @@ const (
 )
 
 type Handler struct {
-	users   *User
-	tracer  trace.Tracer
-	metrics http.Handler
+	users  *User
+	tracer trace.Tracer
 }
 
 func NewHandler(users *User) *Handler {
 	return &Handler{users: users}
 }
 
-func NewInstrumentedHandler(users *User, tracer trace.Tracer, metrics http.Handler) *Handler {
-	return &Handler{users: users, tracer: tracer, metrics: metrics}
+func NewInstrumentedHandler(users *User, tracer trace.Tracer) *Handler {
+	return &Handler{users: users, tracer: tracer}
 }
 
 func (h *Handler) Router() *gin.Engine {
@@ -37,9 +34,6 @@ func (h *Handler) Router() *gin.Engine {
 	}
 	router.Use(logRequests, recoverRequests())
 	router.GET("/healthz", health)
-	if h.metrics != nil {
-		router.GET("/metrics", gin.WrapH(h.metrics))
-	}
 	router.GET("/swagger/*any", ginswagger.WrapHandler(swaggerfiles.Handler))
 
 	users := router.Group(apiPrefix + usersPath)

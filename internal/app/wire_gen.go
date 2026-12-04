@@ -36,10 +36,11 @@ func InitializeServer(configPath string) (*Server, func(), error) {
 	repoUser := repo.NewInstrumentedUser(db, tracer)
 	service := user.NewInstrumented(repoUser, tracer)
 	controllerUser := controller.NewUser(service)
-	handler := observability.NewPrometheus()
-	controllerHandler := controller.NewInstrumentedHandler(controllerUser, tracer, handler)
-	server := NewServer(http, controllerHandler)
-	return server, func() {
+	handler := controller.NewInstrumentedHandler(controllerUser, tracer)
+	metrics := settings.Metrics
+	server := observability.NewPrometheus(metrics, http)
+	appServer := NewServer(http, handler, server)
+	return appServer, func() {
 		cleanup2()
 		cleanup()
 	}, nil

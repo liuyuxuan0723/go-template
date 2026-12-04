@@ -15,7 +15,7 @@ import (
 func InitializeServer(configPath string) (*Server, func(), error) {
 	wire.Build(
 		config.Init,
-		wire.FieldsOf(new(config.Settings), "HTTP", "Database", "Telemetry"),
+		wire.FieldsOf(new(config.Settings), "HTTP", "Database", "Metrics", "Telemetry"),
 
 		observability.NewTracer,
 		observability.NewPrometheus,

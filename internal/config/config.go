@@ -22,6 +22,7 @@ type Settings struct {
 	HTTP      HTTP      `mapstructure:"http"`
 	Database  Database  `mapstructure:"database"`
 	Log       Log       `mapstructure:"log"`
+	Metrics   Metrics   `mapstructure:"metrics"`
 	Telemetry Telemetry `mapstructure:"telemetry"`
 }
 
@@ -43,10 +44,15 @@ type Log struct {
 	Level string `mapstructure:"level"`
 }
 
+type Metrics struct {
+	Port int `mapstructure:"port"`
+}
+
 type Telemetry struct {
-	ServiceName      string  `mapstructure:"service_name"`
-	TraceEndpoint    string  `mapstructure:"trace_endpoint"`
-	TraceSampleRatio float64 `mapstructure:"trace_sample_ratio"`
+	ServiceName        string        `mapstructure:"service_name"`
+	TraceEndpoint      string        `mapstructure:"trace_endpoint"`
+	TraceSampleRatio   float64       `mapstructure:"trace_sample_ratio"`
+	TraceExportTimeout time.Duration `mapstructure:"trace_export_timeout"`
 }
 
 func Init(path string) (Settings, error) {
@@ -81,9 +87,12 @@ func Load(path string) (Settings, error) {
 
 	settings.SetDefault("log.level", "info")
 
+	settings.SetDefault("metrics.port", 9464)
+
 	settings.SetDefault("telemetry.service_name", "go-template")
 	settings.SetDefault("telemetry.trace_endpoint", "")
 	settings.SetDefault("telemetry.trace_sample_ratio", 1.0)
+	settings.SetDefault("telemetry.trace_export_timeout", 5*time.Second)
 
 	if err := settings.ReadInConfig(); err != nil {
 		return Settings{}, fmt.Errorf("read config %q: %w", path, err)
@@ -127,6 +136,13 @@ func (cfg Settings) validate() error {
 	}
 	if strings.TrimSpace(cfg.Database.DSN) == "" {
 		return fmt.Errorf("database.dsn is required")
+	}
+	if cfg.Metrics.Port < 1 || cfg.Metrics.Port > 65535 {
+		return fmt.Errorf("metrics.port must be between 1 and 65535")
+	}
+
+	if cfg.Telemetry.TraceExportTimeout <= 0 {
+		return fmt.Errorf("telemetry.trace_export_timeout must be positive")
 	}
 	if strings.TrimSpace(cfg.Telemetry.ServiceName) == "" {
 		return fmt.Errorf("telemetry.service_name is required")

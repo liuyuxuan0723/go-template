@@ -3,7 +3,6 @@ package observability
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/rs/zerolog/log"
 	"go.opentelemetry.io/otel/attribute"
@@ -15,11 +14,6 @@ import (
 	"github.com/liuyuxuan0723/go-template/internal/config"
 )
 
-const (
-	exportTimeout   = 5 * time.Second
-	shutdownTimeout = 5 * time.Second
-)
-
 func NewTracer(cfg config.Telemetry) (trace.Tracer, func(), error) {
 	res := resource.NewSchemaless(attribute.String("service.name", cfg.ServiceName))
 	opts := []sdktrace.TracerProviderOption{
@@ -28,22 +22,22 @@ func NewTracer(cfg config.Telemetry) (trace.Tracer, func(), error) {
 	}
 
 	if cfg.TraceEndpoint != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), exportTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), cfg.TraceExportTimeout)
 		defer cancel()
 
 		exporter, err := otlptracehttp.New(ctx,
 			otlptracehttp.WithEndpointURL(cfg.TraceEndpoint),
-			otlptracehttp.WithTimeout(exportTimeout),
+			otlptracehttp.WithTimeout(cfg.TraceExportTimeout),
 		)
 		if err != nil {
 			return nil, nil, fmt.Errorf("initialize OTLP trace exporter: %w", err)
 		}
-		opts = append(opts, sdktrace.WithBatcher(exporter))
+		opts = append(opts, sdktrace.WithBatcher(exporter, sdktrace.WithExportTimeout(cfg.TraceExportTimeout)))
 	}
 
 	provider := sdktrace.NewTracerProvider(opts...)
 	cleanup := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), cfg.TraceExportTimeout)
 		defer cancel()
 
 		if err := provider.Shutdown(ctx); err != nil {

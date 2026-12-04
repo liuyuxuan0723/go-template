@@ -7,7 +7,7 @@
 | `main.go`、`cmd/` | 进程入口、Cobra 参数、信号监听 |
 | `internal/app/` | Wire 装配、HTTP Server、优雅退出 |
 | `internal/config/` | 读取和校验 YAML、环境变量覆盖、初始化全局 zerolog |
-| `internal/observability/` | 封装 Prometheus 抓取入口，初始化 OTLP 追踪并管理导出生命周期 |
+| `internal/observability/` | 封装独立的 Prometheus HTTP server，初始化 OTLP 追踪并管理导出生命周期 |
 | `internal/controller/` | Gin 路由、参数解析、泛型响应、DTO 和 Swagger 注释 |
 | `internal/usecase/<module>/` | 模块对外的 `Interface`、`Service`、业务规则和流程 |
 | `internal/repo/` | 平铺的仓储接口、具体查询与连接管理 |
