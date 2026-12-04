@@ -1,0 +1,14 @@
+http:
+  address: ":8080"
+  read_header_timeout: 5s
+  read_timeout: 10s
+  write_timeout: 15s
+  idle_timeout: 60s
+  shutdown_timeout: 10s
+
+database:
+  driver: sqlite
+  dsn: "file:go-template.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
+
+log:
+  level: info
